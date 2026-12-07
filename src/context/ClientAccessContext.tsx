@@ -7,6 +7,7 @@ import {
   portalRegister,
   type ClientPortalData
 } from '@/services/api';
+import type { Order } from '@/types';
 
 /**
  * Session « Espace client » — deux modes d'accès cohabitent :
@@ -45,6 +46,8 @@ interface ClientAccessContextValue {
   loginTicket: (ticket: string, phone: string) => Promise<void>;
   /** Rafraîchit les données du portail */
   refresh: () => Promise<void>;
+  /** Ajoute une collecte confirmée au tableau de bord client */
+  addCollectionOrder: (order: Order, fallbackData: ClientPortalData | null) => void;
   /** Quitte l'espace client */
   clear: () => void;
 }
@@ -144,6 +147,19 @@ export function ClientAccessProvider({ children }: { children: ReactNode }) {
     if (access) await load(access);
   }, [access, load]);
 
+  const addCollectionOrder = useCallback((order: Order, fallbackData: ClientPortalData | null) => {
+    setData((current) => {
+      const portal = current ?? fallbackData;
+      if (!portal) return current;
+      const existing = portal.orders.find((item) => item.id === order.id);
+      const collection = existing ? { ...existing, deliveryRequested: true } : order;
+      return {
+        ...portal,
+        orders: [collection, ...portal.orders.filter((item) => item.id !== order.id)]
+      };
+    });
+  }, []);
+
   const clear = useCallback(async () => {
     // Révoque le jeton côté serveur avant de fermer la session locale
     if (access?.mode === 'account') {
@@ -170,9 +186,10 @@ export function ClientAccessProvider({ children }: { children: ReactNode }) {
       registerAccount,
       loginTicket,
       refresh,
+      addCollectionOrder,
       clear
     }),
-    [access, data, loading, error, loginAccount, registerAccount, loginTicket, refresh, clear]
+    [access, data, loading, error, loginAccount, registerAccount, loginTicket, refresh, addCollectionOrder, clear]
   );
 
   return <ClientAccessContext.Provider value={value}>{children}</ClientAccessContext.Provider>;

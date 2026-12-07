@@ -23,6 +23,7 @@ import { PortalLayout, PortalSection } from '@/components/layout/PortalLayout';
 import { CLIENT_NAV } from './ClientDashboardPage';
 import { useClientAccess } from '@/context/ClientAccessContext';
 import { createPortalCollecte, fetchPortalCatalog, type PortalCatalogItem } from '@/services/api';
+import type { Order } from '@/types';
 import { TextField, SelectField, TextArea, PhoneInput } from '@/components/forms/FormFields';
 import { IconBadge } from '@/components/ui/IconBadge';
 import { Modal } from '@/components/ui/Modal';
@@ -51,7 +52,7 @@ function catalogIcon(name: string): { icon: LucideIcon; accent: 'primary' | 'blu
 
 export default function CollectPage() {
   const navigate = useNavigate();
-  const { data, access, canRequestCollect } = useClientAccess();
+  const { data, access, canRequestCollect, refresh, addCollectionOrder } = useClientAccess();
 
   // Catalogue du pressing (API réelle)
   const [catalog, setCatalog] = useState<PortalCatalogItem[] | null>(null);
@@ -150,6 +151,31 @@ export default function CollectPage() {
         notes: notes.trim() || undefined,
         articles: Object.entries(articles).map(([clothing_type, quantity]) => ({ clothing_type, quantity }))
       });
+      await refresh();
+      const createdAt = new Date().toISOString();
+      const collectionOrder: Order = {
+        id: commande.id,
+        ticket: commande.ticket_number,
+        clientId: data?.orders[0]?.clientId ?? '',
+        items: Object.entries(articles).map(([type, quantity], index) => ({
+          id: `${commande.id}-${index}`,
+          type,
+          quantity,
+          unitPrice: parseFloat(catalog?.find((item) => item.name === type)?.price ?? '0')
+        })),
+        status: 'recu',
+        channel: 'en_ligne',
+        paymentType: 'credit',
+        paymentMethod: null,
+        total: parseFloat(commande.total_price),
+        paidAmount: 0,
+        claimed: false,
+        deliveryRequested: true,
+        createdAt,
+        dueDate: new Date(Date.now() + 2 * 86400000).toISOString(),
+        statusHistory: [{ status: 'recu', date: createdAt }]
+      };
+      addCollectionOrder(collectionOrder, data);
       setSuccessTicket(commande.ticket_number);
     } catch (err) {
       const axiosErr = err as { response?: { data?: { detail?: string } } };

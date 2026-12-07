@@ -86,7 +86,7 @@ export default function ClientDashboardPage() {
         <div className="flex min-h-[50vh] items-center justify-center">
           <LoadingSpinner label="Chargement de vos commandes…" />
         </div>
-      ) : error ? (
+      ) : error && !data ? (
         <div className="card p-8 text-center">
           <EmptyState
             icon={RefreshCw}
@@ -102,6 +102,12 @@ export default function ClientDashboardPage() {
         </div>
       ) : (
         <>
+          {error && (
+            <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+              {error} Les données affichées incluent les informations déjà enregistrées sur cet appareil.
+            </div>
+          )}
+
           {/* Bandeau d'accueil */}
           <PortalHero
             icon={Sparkles}
@@ -243,7 +249,14 @@ function ActiveOrderCard({ order }: { order: Order }) {
     <li className="card p-5">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
-          <p className="text-sm font-bold text-charcoal">{order.ticket || 'Commande'}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-charcoal">{order.ticket || 'Commande'}</p>
+            {order.deliveryRequested && (
+              <span className="rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                Collecte demandée
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400">
             <Clock3 size={12} aria-hidden="true" />
             Reçu le {formatDateShort(order.createdAt)} · {order.items.reduce((n, i) => n + i.quantity, 0)} article(s)
